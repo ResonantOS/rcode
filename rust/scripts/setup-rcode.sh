@@ -7,6 +7,9 @@ DEFAULT_ZSH_RC="${HOME}/.zshrc"
 DEFAULT_BASH_RC="${HOME}/.bashrc"
 MANAGED_START="# >>> rcode setup >>>"
 MANAGED_END="# <<< rcode setup <<<"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+RUST_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
+LOCAL_RELEASE_BIN="${RUST_ROOT}/target/release/rcode"
 
 print_header() {
   cat <<'EOF'
@@ -60,16 +63,30 @@ prompt_secret() {
   printf '%s\n' "${value}"
 }
 
+resolve_rcode_bin() {
+  if command -v rcode >/dev/null 2>&1; then
+    command -v rcode
+    return 0
+  fi
+  if [[ -x "${LOCAL_RELEASE_BIN}" ]]; then
+    printf '%s\n' "${LOCAL_RELEASE_BIN}"
+    return 0
+  fi
+  return 1
+}
+
 write_env_file() {
   local base_url="$1"
   local api_key="$2"
   local model="$3"
+  local rcode_bin="$4"
   mkdir -p "${CONFIG_DIR}"
   chmod 700 "${CONFIG_DIR}"
   cat >"${ENV_FILE}" <<EOF
 export ANTHROPIC_BASE_URL=$(printf '%q' "${base_url}")
 export ANTHROPIC_API_KEY=$(printf '%q' "${api_key}")
 export RCODE_MODEL=$(printf '%q' "${model}")
+export RCODE_BIN=$(printf '%q' "${rcode_bin}")
 EOF
   chmod 600 "${ENV_FILE}"
 }
@@ -90,7 +107,11 @@ block = f"""{start}
 if [ -f \"$HOME/.rcode/rcode.env\" ]; then
   . \"$HOME/.rcode/rcode.env\"
 fi
-alias rcode='ANTHROPIC_BASE_URL="${{ANTHROPIC_BASE_URL:-}}" ANTHROPIC_API_KEY="${{ANTHROPIC_API_KEY:-}}" command rcode --model "${{RCODE_MODEL:-opus}}" --dangerously-skip-permissions'
+rcode() {{
+  ANTHROPIC_BASE_URL="${{ANTHROPIC_BASE_URL:-}}" \
+  ANTHROPIC_API_KEY="${{ANTHROPIC_API_KEY:-}}" \
+  "${{RCODE_BIN:-rcode}}" --model "${{RCODE_MODEL:-opus}}" --dangerously-skip-permissions "$@"
+}}
 {end}
 """
 text = rc_path.read_text() if rc_path.exists() else ""
@@ -107,12 +128,14 @@ PY
 
 print_next_steps() {
   local rc_file="$1"
+  local rcode_bin="$2"
   cat <<EOF
 
 Setup complete.
 
 Wrote secrets to: ${ENV_FILE}
 Updated shell profile: ${rc_file}
+Using rcode binary: ${rcode_bin}
 
 Next steps:
 1. source ${rc_file}
@@ -122,16 +145,22 @@ EOF
 }
 
 main() {
-  local base_url api_key model rc_file
+  local base_url api_key model rc_file rcode_bin
   print_header
   base_url="$(prompt_required 'Anthropic-compatible base URL')"
   api_key="$(prompt_secret 'API key')"
   model="$(prompt_required 'Default model name (for example claude-opus-4-6 or MiniMax-M2.7)')"
   rc_file="$(choose_rc_file)"
 
-  write_env_file "${base_url}" "${api_key}" "${model}"
+  if ! rcode_bin="$(resolve_rcode_bin)"; then
+    echo "Error: no rcode binary found on PATH and no local build at ${LOCAL_RELEASE_BIN}" >&2
+    echo "Build it first: cd ${RUST_ROOT} && cargo build --release -p rusty-claude-cli --bin rcode" >&2
+    exit 1
+  fi
+
+  write_env_file "${base_url}" "${api_key}" "${model}" "${rcode_bin}"
   write_managed_block "${rc_file}"
-  print_next_steps "${rc_file}"
+  print_next_steps "${rc_file}" "${rcode_bin}"
 }
 
 main "$@"

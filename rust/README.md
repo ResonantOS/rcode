@@ -35,7 +35,7 @@ It will ask for:
 - Default model name
 - Shell profile to update
 
-The script writes secrets to `~/.rcode/rcode.env` and appends a managed block to your shell profile so `rcode` starts with your configured backend.
+The script writes secrets to `~/.rcode/rcode.env`, detects the `rcode` binary automatically (PATH first, then `./target/release/rcode`), and appends a managed shell function to your shell profile so `rcode` starts with your configured backend.
 
 ### Manual setup
 
@@ -47,6 +47,8 @@ export ANTHROPIC_API_KEY="sk-ant-..."
 export ANTHROPIC_BASE_URL="https://your-proxy.com"
 ./target/release/rcode --model opus
 ```
+
+For a local R-Code proxy, `ANTHROPIC_BASE_URL` typically points to `http://127.0.0.1:4100`, while the proxy itself holds the real downstream provider credentials.
 
 OAuth remains available for Anthropic-native setups:
 
@@ -180,7 +182,7 @@ rust/
     ├── compat-harness/     # TS manifest extraction harness
     ├── mock-anthropic-service/ # Deterministic local Anthropic-compatible mock
     ├── runtime/            # Session, config, permissions, MCP, prompts
-    ├── rusty-claude-cli/   # Main CLI binary (`claw`)
+    ├── rusty-claude-cli/   # Main CLI binary (`rcode`)
     └── tools/              # Built-in tool implementations
 ```
 
@@ -198,7 +200,7 @@ rust/
 
 - **~20K lines** of Rust
 - **7 crates** in workspace
-- **Binary name:** `claw`
+- **Binary name:** `rcode`
 - **Default model:** `claude-opus-4-6`
 - **Default permissions:** `danger-full-access`
 

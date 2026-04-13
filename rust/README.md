@@ -1,38 +1,57 @@
-# 🦞 Claw Code — Rust Implementation
+# 🦞 ResonantCode — forked from ClawCode
 
-A high-performance Rust rewrite of the Claw Code CLI agent harness. Built for speed, safety, and native tool execution.
+A high-performance Rust CLI agent harness, forked from ClawCode and adapted for ResonantOS. Built for speed, safety, and native tool execution.
 
 ## Quick Start
 
 ```bash
 # Build
 cd rust/
-cargo build --release
+cargo build --release -p rusty-claude-cli --bin rcode
 
 # Run interactive REPL
-./target/release/claw
+./target/release/rcode
 
 # One-shot prompt
-./target/release/claw prompt "explain this codebase"
+./target/release/rcode prompt "explain this codebase"
 
 # With specific model
-./target/release/claw --model sonnet prompt "fix the bug in main.rs"
+./target/release/rcode --model opus prompt "fix the bug in main.rs"
 ```
 
 ## Configuration
 
-Set your API credentials:
+### Guided setup
+
+Run the setup script and answer the prompts:
+
+```bash
+./scripts/setup-rcode.sh
+```
+
+It will ask for:
+- Anthropic-compatible base URL
+- API key
+- Default model name
+- Shell profile to update
+
+The script writes secrets to `~/.rcode/rcode.env` and appends a managed block to your shell profile so `rcode` starts with your configured backend.
+
+### Manual setup
+
+If you prefer to configure it yourself:
 
 ```bash
 export ANTHROPIC_API_KEY="sk-ant-..."
-# Or use a proxy
+# Or use a proxy / compatible endpoint
 export ANTHROPIC_BASE_URL="https://your-proxy.com"
+./target/release/rcode --model opus
 ```
 
-Or authenticate via OAuth:
+OAuth remains available for Anthropic-native setups:
 
 ```bash
-claw login
+rcode login
 ```
 
 ## Mock parity harness
@@ -110,7 +129,7 @@ Short names resolve to the latest model versions:
 ## CLI Flags
 
 ```
-claw [OPTIONS] [COMMAND]
+rcode [OPTIONS] [COMMAND]
 
 Options:
   --model MODEL                    Set the model (alias or full name)

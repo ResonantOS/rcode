@@ -50,6 +50,11 @@ use runtime::{
 };
 use serde::Deserialize;
 use serde_json::json;
+
+#[derive(Deserialize)]
+struct RcodeProxyConfig {
+    target_model: Option<String>,
+}
 use tools::{GlobalToolRegistry, RuntimeToolDefinition, ToolSearchOutput};
 
 const DEFAULT_MODEL: &str = "claude-opus-4-6";
@@ -2061,6 +2066,7 @@ impl LiveCli {
             |_| self.session.path.display().to_string(),
             |path| path.display().to_string(),
         );
+        let display_model = display_model_label(&self.model);
         format!(
             "\x1b[38;5;46m\
 ██████╗  ██████╗ ██████╗ ██████╗ ███████╗\n\
@@ -2078,7 +2084,7 @@ impl LiveCli {
   \x1b[2mSession\x1b[0m          {}\n\
   \x1b[2mAuto-save\x1b[0m        {}\n\n\
   Type \x1b[1m/help\x1b[0m for commands · \x1b[1m/status\x1b[0m for live context · \x1b[2m/resume latest\x1b[0m jumps back to the newest session · \x1b[1m/diff\x1b[0m then \x1b[1m/commit\x1b[0m to ship · \x1b[2mTab\x1b[0m for workflow completions · \x1b[2mShift+Enter\x1b[0m for newline",
-            self.model,
+            display_model,
             self.permission_mode.as_str(),
             git_branch,
             workspace,
@@ -3742,6 +3748,24 @@ fn parse_titled_body(value: &str) -> Option<(String, String)> {
     let body_start = normalized.find("BODY:")?;
     let body = normalized[body_start + "BODY:".len()..].trim();
     Some((title.to_string(), body.to_string()))
+}
+
+fn proxy_target_model() -> Option<String> {
+    let home = env::var("HOME").ok()?;
+    let path = Path::new(&home).join(".rcode").join("proxy.json");
+    let raw = fs::read_to_string(path).ok()?;
+    let parsed: RcodeProxyConfig = serde_json::from_str(&raw).ok()?;
+    parsed.target_model.filter(|value| !value.trim().is_empty())
+}
+
+fn display_model_label(requested_model: &str) -> String {
+    let base_url = env::var("ANTHROPIC_BASE_URL").unwrap_or_default();
+    if base_url.contains("127.0.0.1:4100") || base_url.contains("localhost:4100") {
+        if let Some(target_model) = proxy_target_model() {
+            return format!("{target_model} via R-Code proxy");
+        }
+    }
+    requested_model.to_string()
 }
 
 fn render_version_report() -> String {
